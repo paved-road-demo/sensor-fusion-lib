@@ -1,0 +1,14 @@
+# DEMO: this pull request is kept open on purpose. It adds a workflow that uses
+# an action by TAG instead of by commit SHA. Two independent guardrails stop it:
+#   1. guardrails / pinned-actions fails on this file (platform check), and
+#   2. the organization's sha_pinning_required setting refuses to run it.
+# The ruleset then blocks the merge.
+name: docs
+on: pull_request
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
