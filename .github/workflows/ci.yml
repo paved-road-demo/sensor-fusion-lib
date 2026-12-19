@@ -1,0 +1,48 @@
+# Golden-path pipeline. Every job is a pinned reusable workflow owned by the
+# platform team: teams get CI, guardrails, code scanning, a signed SBOM and a
+# gated AWS deploy without writing any of it themselves.
+#
+# Dependabot (see dependabot.yml) proposes a PR whenever the platform
+# publishes a new commit, so the pin moves forward deliberately, with review.
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    uses: Tonyk91/paved-road/.github/workflows/reusable-python-ci.yml@d237c6e498805de2f6f84851009332e122718953
+
+  guardrails:
+    uses: Tonyk91/paved-road/.github/workflows/reusable-guardrails.yml@d237c6e498805de2f6f84851009332e122718953
+
+  codeql:
+    permissions:
+      contents: read
+      security-events: write
+    uses: Tonyk91/paved-road/.github/workflows/reusable-codeql.yml@d237c6e498805de2f6f84851009332e122718953
+
+  supply-chain:
+    if: github.event_name == 'push'
+    needs: [ci, guardrails]
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    uses: Tonyk91/paved-road/.github/workflows/reusable-supply-chain.yml@d237c6e498805de2f6f84851009332e122718953
+
+  deploy:
+    if: github.event_name == 'push' && vars.AWS_DEPLOY_ROLE_ARN != ''
+    needs: [supply-chain]
+    permissions:
+      contents: read
+      id-token: write
+    uses: Tonyk91/paved-road/.github/workflows/reusable-aws-deploy.yml@d237c6e498805de2f6f84851009332e122718953
+    with:
+      role-arn: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+      bucket: ${{ vars.ARTIFACT_BUCKET }}
